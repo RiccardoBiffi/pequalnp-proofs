@@ -1,4 +1,4 @@
-import PEqualNP.MetaComplexity.Helpers.OrChain
+import PEqualNP.MetaComplexity.Helpers.Support
 import PEqualNP.Defs.MetaComplexityMinimal
 import Mathlib.Combinatorics.SimpleGraph.Finite
 
@@ -101,7 +101,7 @@ theorem bld_circuit {n : ℕ} {F : (Fin n → Bool) → Bool} {s : ℕ} (h : Bld
   simp only [circuitFun, Circuit.eval, wires_eq, e]
   congr 1
   funext i
-  exact getD_ofFn x i
+  simp
 
 /-- The OR of the inputs in a nonempty list. -/
 theorem bld_anyList {n : ℕ} (vs : List (Fin n)) : ∀ v : Fin n,
@@ -226,7 +226,9 @@ theorem bld_edges (n : ℕ) (T : Finset (Fin n)) : ∀ E : Finset (Sym2 (Fin n))
 
 /-- The edge function of a graph with an edge and a vertex cover `T` has a fan-in-two circuit
 with no NOT gate and at most `|E| + |T| - 1` gates. -/
-theorem edge_upper_mono : ∀ (n : ℕ) (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (T : Finset (Fin n)), (∃ i j : Fin n, G.Adj i j) → (∀ i j : Fin n, G.Adj i j → i ∈ T ∨ j ∈ T) → ∃ D : PEqualNP.CircuitLowerBounds.Circuit, PEqualNP.MetaComplexity.FanInTwo D ∧ (∀ g ∈ D.gates, g.op ≠ PEqualNP.CircuitLowerBounds.GateOp.not) ∧ PEqualNP.MetaComplexity.circuitFun n D = (fun x : Fin n → Bool => decide (∃ i j : Fin n, G.Adj i j ∧ x i = true ∧ x j = true)) ∧ D.size + 1 ≤ G.edgeFinset.card + T.card := by
+theorem bld_graph : ∀ (n : ℕ) (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (T : Finset (Fin n)), (∃ i j : Fin n, G.Adj i j) → (∀ i j : Fin n, G.Adj i j → i ∈ T ∨ j ∈ T) →
+    Bld n (fun x => decide (∃ i j : Fin n, G.Adj i j ∧ x i = true ∧ x j = true))
+      (G.edgeFinset.card + T.card - 1) := by
   intro n G _ T hE hc
   obtain ⟨i0, j0, h0⟩ := hE
   have hne : G.edgeFinset.Nonempty := ⟨s(i0, j0), by simpa using h0⟩
@@ -238,11 +240,8 @@ theorem edge_upper_mono : ∀ (n : ℕ) (G : SimpleGraph (Fin n)) [DecidableRel 
     rcases hc a b he with h | h
     · exact ⟨a, h, Sym2.mem_mk_left _ _⟩
     · exact ⟨b, h, Sym2.mem_mk_right _ _⟩
-  have hpos := hne.card_pos
-  obtain ⟨D, h1, h2, h3, h4⟩ := bld_circuit (bld_edges n T G.edgeFinset hne cov)
-  refine ⟨D, h1, h2, ?_, by omega⟩
-  rw [h3]
-  funext x
+  apply bld_congr (bld_edges n T G.edgeFinset hne cov)
+  intro x
   rw [decide_eq_decide]
   constructor
   · rintro ⟨e, he, h⟩
@@ -255,5 +254,13 @@ theorem edge_upper_mono : ∀ (n : ℕ) (G : SimpleGraph (Fin n)) [DecidableRel 
     refine ⟨s(i, j), by simpa using hij, ?_⟩
     intro v hv
     rcases Sym2.mem_iff.1 hv with rfl | rfl <;> assumption
+
+theorem edge_upper_mono : ∀ (n : ℕ) (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (T : Finset (Fin n)), (∃ i j : Fin n, G.Adj i j) → (∀ i j : Fin n, G.Adj i j → i ∈ T ∨ j ∈ T) → ∃ D : PEqualNP.CircuitLowerBounds.Circuit, PEqualNP.MetaComplexity.FanInTwo D ∧ (∀ g ∈ D.gates, g.op ≠ PEqualNP.CircuitLowerBounds.GateOp.not) ∧ PEqualNP.MetaComplexity.circuitFun n D = (fun x : Fin n → Bool => decide (∃ i j : Fin n, G.Adj i j ∧ x i = true ∧ x j = true)) ∧ D.size + 1 ≤ G.edgeFinset.card + T.card := by
+  intro n G _ T hE hc
+  obtain ⟨D, h1, h2, h3, h4⟩ := bld_circuit (bld_graph n G T hE hc)
+  obtain ⟨i, j, hij⟩ := hE
+  have hne : G.edgeFinset.Nonempty := ⟨s(i, j), by simpa using hij⟩
+  have := hne.card_pos
+  exact ⟨D, h1, h2, h3, by omega⟩
 
 end PEqualNP.MetaComplexity.Helpers.EdgeUpperMono
